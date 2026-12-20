@@ -26,6 +26,7 @@ class MainActivity : Activity() {
     private lateinit var est: TextView
     private lateinit var btnConnect: Button
     private lateinit var btnLog: Button
+    private lateinit var btnMode: Button
     private lateinit var btnStyle: Button
     private lateinit var btnChoix: Button
     private lateinit var btnDiag: Button
@@ -77,7 +78,6 @@ class MainActivity : Activity() {
 
     override fun onResume() { super.onResume(); if (::hud.isInitialized) rebuildCards() }
 
-    // ---------- UI ----------
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     private fun card(p: Pid): View {
@@ -124,7 +124,6 @@ class MainActivity : Activity() {
         return box
     }
 
-    /** Plage et zones colorees par parametre. */
     private fun ranges(p: Pid): Triple<Double, Double, List<Triple<Double, Double, Int>>> =
         when (p.key) {
             "rpm"  -> Triple(0.0, 7000.0, listOf(
@@ -232,12 +231,13 @@ class MainActivity : Activity() {
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         btnConnect = clay("Connecter", 0xFFFF6D00.toInt(), Color.BLACK, 15f)
         btnLog   = clay("Log OFF", 0xFF1E2429.toInt(), 0xFFB8C1CC.toInt())
+        btnMode  = clay("Mode : ${modeLabel()}", 0xFF1E2429.toInt(), 0xFFB8C1CC.toInt())
         btnStyle = clay(stStyle(), 0xFF1E2429.toInt(), 0xFFB8C1CC.toInt())
         btnChoix = clay("Valeurs", 0xFF1E2429.toInt(), 0xFFB8C1CC.toInt())
         btnDiag  = clay("Diagnostic", 0xFF1E2429.toInt(), 0xFFB8C1CC.toInt())
         btnShare = clay("Envoyer", 0xFF1E2429.toInt(), 0xFFB8C1CC.toInt())
         btnRAZ   = clay("RAZ L", 0xFF1E2429.toInt(), 0xFFB8C1CC.toInt())
-        for (v in listOf(btnConnect, btnLog, btnStyle, btnChoix, btnDiag, btnShare, btnRAZ))
+        for (v in listOf(btnConnect, btnLog, btnMode, btnStyle, btnChoix, btnDiag, btnShare, btnRAZ))
             bar.addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(4) })
         root.addView(bar)
 
@@ -247,18 +247,17 @@ class MainActivity : Activity() {
             btnLog.text = if (logging) "Log ON" else "Log OFF"
             btnLog.bg(if (logging) 0xFFD32F2F.toInt() else 0xFF1E2429.toInt())
         }
-        btnStyle.setOnClickListener {
-            val s = (prefs.style() + 1) % 3
-            prefs.saveStyle(s)
-            btnStyle.text = stStyle()
-            rebuildCards()
-        }
-        btnMode = clay("Mode : ${modeLabel()}", 0xFF1E2429.toInt(), 0xFFB8C1CC.toInt())
         btnMode.setOnClickListener {
             val m = (prefs.mode() + 1) % 3
             prefs.saveMode(m)
             prefs.editClear()
             btnMode.text = "Mode : ${modeLabel()}"
+            rebuildCards()
+        }
+        btnStyle.setOnClickListener {
+            val s = (prefs.style() + 1) % 3
+            prefs.saveStyle(s)
+            btnStyle.text = stStyle()
             rebuildCards()
         }
         btnChoix.setOnClickListener { startActivity(Intent(this, PickerActivity::class.java)) }
@@ -288,7 +287,6 @@ class MainActivity : Activity() {
         e85Bar.visibility = if (showE85) View.VISIBLE else View.GONE
     }
 
-    // ---------- partage ----------
     private fun shareLast() {
         val f = lastFile
         if (f == null || !f.exists()) {
@@ -309,7 +307,6 @@ class MainActivity : Activity() {
         }
     }
 
-    // ---------- connexion ----------
     private fun pickDevice() {
         val ad = BluetoothAdapter.getDefaultAdapter()
         if (ad == null || !ad.isEnabled) { status.text = "Active le Bluetooth"; return }
@@ -333,7 +330,6 @@ class MainActivity : Activity() {
 
     private fun ui(f: () -> Unit) = runOnUiThread(f)
 
-    // ---------- boucle ----------
     private fun loop(d: BluetoothDevice) {
         var attempt = 0
         while (running) {
