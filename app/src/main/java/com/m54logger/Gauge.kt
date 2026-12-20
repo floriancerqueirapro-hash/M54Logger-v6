@@ -94,22 +94,23 @@ class Gauge @JvmOverloads constructor(
             val ang = Math.toRadians((START + SWEEP * i / 10.0).toDouble())
             val rOut = rayon + taille * 0.045f
             val rIn = rayon + taille * 0.012f
-            val x1 = cx + (rIn * Math.cos(ang)).toFloat()
-            val y1 = cy + (rIn * Math.sin(ang)).toFloat()
-            val x2 = cx + (rOut * Math.cos(ang)).toFloat()
-            val y2 = cy + (rOut * Math.sin(ang)).toFloat()
+            val x1 = cx + (rIn.toDouble() * Math.cos(ang)).toFloat()
+            val y1 = cy + (rIn.toDouble() * Math.sin(ang)).toFloat()
+            val x2 = cx + (rOut.toDouble() * Math.cos(ang)).toFloat()
+            val y2 = cy + (rOut.toDouble() * Math.sin(ang)).toFloat()
             canvas.drawLine(x1, y1, x2, y2, gris)
         }
         val vMin = format(min); val vMax = format(max)
         txtGrad.textSize = taille * 0.070f
         var ang0 = Math.toRadians(START.toDouble())
+        val rGrad = (rayon + taille * 0.150f).toDouble()
         canvas.drawText(vMin,
-            cx + (rayon + taille * 0.150f) * Math.cos(ang0).toFloat(),
-            cy + (rayon + taille * 0.150f) * Math.sin(ang0).toFloat() + txtGrad.textSize / 3f, txtGrad)
+            cx + (rGrad * Math.cos(ang0)).toFloat(),
+            cy + (rGrad * Math.sin(ang0)).toFloat() + txtGrad.textSize / 3f, txtGrad)
         var ang1 = Math.toRadians((START + SWEEP).toDouble())
         canvas.drawText(vMax,
-            cx + (rayon + taille * 0.150f) * Math.cos(ang1).toFloat(),
-            cy + (rayon + taille * 0.150f) * Math.sin(ang1).toFloat() + txtGrad.textSize / 3f, txtGrad)
+            cx + (rGrad * Math.cos(ang1)).toFloat(),
+            cy + (rGrad * Math.sin(ang1)).toFloat() + txtGrad.textSize / 3f, txtGrad)
 
         // valeur courante
         val f = value?.let { fraction(it) } ?: 0.0
@@ -117,7 +118,7 @@ class Gauge @JvmOverloads constructor(
             arc.color = 0xFFFF6D00.toInt()
             canvas.drawArc(box, START, (f * SWEEP).toFloat(), false, arc)
             val a = Math.toRadians((START + f * SWEEP).toDouble())
-            val rA = rayon - taille * 0.055f
+            val rA = (rayon - taille * 0.055f).toDouble()
             canvas.drawLine(cx, cy,
                 cx + (rA * Math.cos(a)).toFloat(), cy + (rA * Math.sin(a)).toFloat(), aiguille)
         }
@@ -139,3 +140,4 @@ class Gauge @JvmOverloads constructor(
     private fun format(v: Double): String =
         if (Math.abs(v) >= 100) "%.0f".format(v) else "%.0f".format(v)
 }
+
