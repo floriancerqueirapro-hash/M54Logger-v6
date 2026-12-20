@@ -26,12 +26,11 @@ class MainActivity : Activity() {
     private lateinit var est: TextView
     private lateinit var btnConnect: Button
     private lateinit var btnLog: Button
-    private lateinit var btnMode: Button
-    private lateinit var btnChoix: Button
     private lateinit var btnStyle: Button
-    private lateinit var btnRAZ: Button
+    private lateinit var btnChoix: Button
     private lateinit var btnDiag: Button
     private lateinit var btnShare: Button
+    private lateinit var btnRAZ: Button
     private lateinit var warn: TextView
 
     private val cards = LinkedHashMap<String, Pair<TextView, TextView>>()
@@ -45,7 +44,6 @@ class MainActivity : Activity() {
     private var worker: Thread? = null
     private lateinit var prefs: Prefs
 
-    /** Valeurs actuellement suivies : choix utilisateur, sinon mode par defaut. */
     private fun pids(): List<Pid> {
         val sel = prefs.selected() ?: return when (prefs.mode()) {
             1 -> Pids.E85
@@ -59,6 +57,12 @@ class MainActivity : Activity() {
 
     private fun modeLabel(): String =
         if (prefs.selected() != null) "Perso" else listOf("Basique", "E85", "Étendu")[prefs.mode()]
+
+    private fun stStyle(): String = when (prefs.style()) {
+        1 -> "Compteurs"
+        2 -> "Mixte"
+        else -> "Chiffres"
+    }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -86,14 +90,13 @@ class MainActivity : Activity() {
         }
 
         if (style == 1 || (style == 2 && p.key in listOf("rpm", "spd", "load", "lhk"))) {
-            // compteur a graduation
             val g = Gauge(this)
-            val (mn, mx, zones) = ranges(p)
+            val r = ranges(p)
             g.label = p.label
             g.unit = p.unit
-            g.min = mn
-            g.max = mx
-            g.zones = zones
+            g.min = r.first
+            g.max = r.second
+            g.zones = r.third
             box.addView(g, LinearLayout.LayoutParams(-1, -1))
             gauges[p.key] = g
             return box
@@ -128,6 +131,10 @@ class MainActivity : Activity() {
                 Triple(0.0, 4500.0, 0xFF4CAF50.toInt()),
                 Triple(4500.0, 6000.0, 0xFFFFB300.toInt()),
                 Triple(6000.0, 7000.0, 0xFFFF5252.toInt())))
+            "spd"  -> Triple(0.0, 240.0, listOf(
+                Triple(0.0, 130.0, 0xFF4CAF50.toInt()),
+                Triple(130.0, 180.0, 0xFFFFB300.toInt()),
+                Triple(180.0, 240.0, 0xFFFF5252.toInt())))
             "lhk"  -> Triple(0.0, 30.0, listOf(
                 Triple(0.0, 12.0, 0xFF4CAF50.toInt()),
                 Triple(12.0, 20.0, 0xFFFFB300.toInt()),
@@ -137,10 +144,6 @@ class MainActivity : Activity() {
                 Triple(0.0, 250.0, 0xFFFF5252.toInt()),
                 Triple(250.0, 450.0, 0xFF4CAF50.toInt()),
                 Triple(450.0, 600.0, 0xFFFFB300.toInt())))
-            "spd"  -> Triple(0.0, 240.0, listOf(
-                Triple(0.0, 130.0, 0xFF4CAF50.toInt()),
-                Triple(130.0, 180.0, 0xFFFFB300.toInt()),
-                Triple(180.0, 240.0, 0xFFFF5252.toInt())))
             "load" -> Triple(0.0, 100.0, listOf(Triple(0.0, 100.0, 0xFFFF6D00.toInt())))
             "ect"  -> Triple(0.0, 120.0, listOf(
                 Triple(0.0, 70.0, 0xFF29B6F6.toInt()),
@@ -229,9 +232,8 @@ class MainActivity : Activity() {
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         btnConnect = clay("Connecter", 0xFFFF6D00.toInt(), Color.BLACK, 15f)
         btnLog   = clay("Log OFF", 0xFF1E2429.toInt(), 0xFFB8C1CC.toInt())
-        btnMode  = clay("Mode : ${modeLabel()}", 0xFF1E2429.toInt(), 0xFFB8C1CC.toInt())
-        btnChoix = clay("Valeurs", 0xFF1E2429.toInt(), 0xFFB8C1CC.toInt())
         btnStyle = clay(stStyle(), 0xFF1E2429.toInt(), 0xFFB8C1CC.toInt())
+        btnChoix = clay("Valeurs", 0xFF1E2429.toInt(), 0xFFB8C1CC.toInt())
         btnDiag  = clay("Diagnostic", 0xFF1E2429.toInt(), 0xFFB8C1CC.toInt())
         btnShare = clay("Envoyer", 0xFF1E2429.toInt(), 0xFFB8C1CC.toInt())
         btnRAZ   = clay("RAZ L", 0xFF1E2429.toInt(), 0xFFB8C1CC.toInt())
@@ -245,22 +247,21 @@ class MainActivity : Activity() {
             btnLog.text = if (logging) "Log ON" else "Log OFF"
             btnLog.bg(if (logging) 0xFFD32F2F.toInt() else 0xFF1E2429.toInt())
         }
-        btnMode.setOnClickListener {
-            val m = (prefs.mode() + 1) % 3
-            prefs.saveMode(m)
-            // Revenir a un mode = on efface le choix perso
-            prefs.save(emptyList())
-            prefs.editClear()
-            btnMode.text = "Mode : ${modeLabel()}"
-            rebuildCards()
-        }
-        btnChoix.setOnClickListener { startActivity(Intent(this, PickerActivity::class.java)) }
         btnStyle.setOnClickListener {
             val s = (prefs.style() + 1) % 3
             prefs.saveStyle(s)
             btnStyle.text = stStyle()
             rebuildCards()
         }
+        btnMode = clay("Mode : ${modeLabel()}", 0xFF1E2429.toInt(), 0xFFB8C1CC.toInt())
+        btnMode.setOnClickListener {
+            val m = (prefs.mode() + 1) % 3
+            prefs.saveMode(m)
+            prefs.editClear()
+            btnMode.text = "Mode : ${modeLabel()}"
+            rebuildCards()
+        }
+        btnChoix.setOnClickListener { startActivity(Intent(this, PickerActivity::class.java)) }
         btnDiag.setOnClickListener {
             if (!running) Toast.makeText(this, "Connecte-toi d'abord", Toast.LENGTH_SHORT).show()
             else startActivity(Intent(this, DiagActivity::class.java))
@@ -273,12 +274,6 @@ class MainActivity : Activity() {
         return root
     }
 
-    private fun stStyle(): String = when (prefs.style()) {
-        1 -> "Compteurs"
-        2 -> "Mixte"
-        else -> "Chiffres"
-    }
-
     private fun Button.bg(c: Int) {
         background = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(c) }
     }
@@ -288,7 +283,7 @@ class MainActivity : Activity() {
         val list = pids()
         for (p in list) hud.addView(card(p),
             LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = dp(4) })
-        btnMode.text = "Mode : ${modeLabel()}"
+        btnStyle.text = stStyle()
         val showE85 = list.any { it.key == "ltft" || it.key == "stft" || it.key == "lamb" }
         e85Bar.visibility = if (showE85) View.VISIBLE else View.GONE
     }
@@ -380,7 +375,7 @@ class MainActivity : Activity() {
                         if (rpm != null && ld != null) {
                             nm = TorqueModel.nm(rpm, ld); ch = TorqueModel.ch(rpm, nm)
                         }
-                        if (logging) csv.write(last, nm, ch)
+                        if (logging) csv?.write(last, nm, ch)
 
                         val now = System.currentTimeMillis()
                         if (now - t0 > 2000) {
@@ -398,7 +393,6 @@ class MainActivity : Activity() {
                             append("   ·   ").append(msg)
                         }
                         val snap = HashMap(last).toMutableMap()
-                        // Consommation ESTIMEE : MAF + vitesse. Jamais presentee comme une mesure.
                         val mafV = last["maf"]
                         val spdV = last["spd"]
                         val l100 = Conso.l100(mafV, spdV, e85Mode)
@@ -407,6 +401,7 @@ class MainActivity : Activity() {
                         lhV?.let { snap["lit"] = litresCumules + it / 3600.0 * 2.0 }
                         val litresV = litresCumules
                         val nmV = nm; val chV = ch
+
                         ui {
                             for ((k, pair) in cards)
                                 pair.first.setText(snap[k]?.let { "%.1f".format(it) } ?: "--")
@@ -441,5 +436,3 @@ class MainActivity : Activity() {
         ui { status.text = "Déconnecté" }
     }
 }
-
-private fun TextView.setTextColorValue(c: Int) { this.setTextColor(c) }
